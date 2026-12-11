@@ -459,3 +459,4 @@ body.gated > :not(#gate):not(#sheetBg):not(#toast):not(#recaptcha):not(script) {
 .gate-card p { margin: 0 0 18px; color: var(--muted, #5b6660); }
 .gate-card .btn { margin-top: 8px; }
 .gate-back { display: inline-block; margin-top: 16px; color: var(--g, #173f32); }
+.gate-card h1.gate-soon { font-size: 2.6rem; margin: 14px 0 4px; }

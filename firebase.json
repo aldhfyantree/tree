@@ -62,8 +62,8 @@
     ],
     "rewrites": [
       {
-        "source": "/admin",
-        "destination": "/admin.html"
+        "source": "/test",
+        "destination": "/test.html"
       },
       {
         "source": "**",
