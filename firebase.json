@@ -8,7 +8,19 @@
       "README.md",
       "shajarat-aldhfyan-original.pdf",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "backups/**",
+      "scripts/**",
+      "app.js",
+      "header-auth.js",
+      "pdf-viewer.js",
+      "numbers.js",
+      "site-actions.js",
+      "styles.css",
+      "radial.css",
+      "mobile-fix.css",
+      "ui-refresh.css",
+      "organic-tree.html"
     ],
     "headers": [
       {
@@ -16,7 +28,29 @@
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "no-store,must-revalidate"
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(jpg|png|svg)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          }
+        ]
+      },
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
           }
         ]
       }

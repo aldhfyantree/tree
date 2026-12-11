@@ -9,7 +9,7 @@ import {
   collection,
   writeBatch,
   serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
 const XLSX_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs";
 

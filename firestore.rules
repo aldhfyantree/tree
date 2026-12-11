@@ -114,7 +114,9 @@ service cloud.firestore {
       allow read: if perm('logs');
     }
     match /analyticsNames/{id} {
-      allow create, update: if str(id, 40) && id.matches('^[A-Za-z0-9_-]+$') && counterOk();
+      // only names that really exist in the tree
+      allow create, update: if str(id, 40) && id.matches('^[A-Za-z0-9_-]+$') && counterOk()
+        && exists(/databases/$(database)/documents/persons/$(id));
       allow read: if perm('logs');
     }
     match /analyticsPageWeeks/{id} {
@@ -152,6 +154,7 @@ service cloud.firestore {
         && (!('phone' in request.resource.data) || request.resource.data.phone == phone() || request.resource.data.phone == '')
         && str(request.resource.data.get('detail', ''), 500) && str(request.resource.data.get('personName', ''), 500)
         && str(request.resource.data.get('name', ''), 80) && str(request.resource.data.get('device', ''), 20)
+        && request.resource.data.get('device', '').matches('^[a-z0-9]*$')
         && str(request.resource.data.get('page', ''), 40) && str(request.resource.data.get('personId', ''), 40)
         && (!(request.resource.data.type in ['approve', 'reject', 'edit', 'add', 'delete', 'role', 'tool']) || canReview());
       allow read: if perm('logs');
@@ -159,9 +162,16 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
     // ---------- عدّادات يومية للسجل ----------
+    function recentDay(d) {
+      let t = timestamp.date(int(d[0:4]), int(d[5:7]), int(d[8:10]));
+      return t > request.time - duration.value(2, 'd') && t < request.time + duration.value(1, 'd');
+    }
     match /stats/{id} {
+      // only a recent date (today in Riyadh time, give or take a day) and only known event types
       allow create: if request.resource.data.keys().hasOnly(['day', 'type', 'count']) && request.resource.data.count == 1
-        && request.resource.data.day is string && request.resource.data.type is string
+        && request.resource.data.day is string && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && recentDay(request.resource.data.day)
+        && request.resource.data.type in ['visit', 'share', 'copy', 'login', 'register', 'request', 'approve', 'reject', 'edit', 'add', 'delete', 'role', 'tool']
         && id == request.resource.data.day + '_' + request.resource.data.type;
       allow update: if request.resource.data.keys().hasOnly(['day', 'type', 'count']) && request.resource.data.count == resource.data.count + 1
         && request.resource.data.day == resource.data.day && request.resource.data.type == resource.data.type;

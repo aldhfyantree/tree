@@ -1,9 +1,10 @@
 // شجرة الضفيان — الواجهة الجديدة
 // الشجرة، البحث، صلة القرابة، الطلبات، ولوحة الإدارة (مدراء بصلاحيات، مشرفو فروع، سجل كامل)
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
-import * as FS from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
-import * as FA from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
-import { firebaseConfig, SITE_TITLE, ROOT_LABEL, FILE_PREFIX, ADMIN_PHONES } from "./site-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import * as FS from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+import * as FA from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app-check.js";
+import { firebaseConfig, SITE_TITLE, ROOT_LABEL, FILE_PREFIX, ADMIN_PHONES, APP_CHECK_SITE_KEY } from "./site-config.js";
 import { cleanText, cleanUpdate, cleanPerson, newPersonId, sameNameSiblings, loadTreeSnapshot, loadAllPersons, saveTreeSnapshot, ensureDailyBackup, manualBackup, initAdminTools } from "./family-tools.js";
 
 /* ====================== أدوات عامة ====================== */
@@ -77,7 +78,10 @@ const sonsTxt = (n) => (n === 0 ? "لا أبناء مسجلون" : n === 1 ? "ا
 const F = { ...FS, ...FA };
 let db = null, auth = null, user = null, profile = null, myRole = null, ROLES = [], PENDING = [], authReady = false;
 async function initFirebase() {
-  try { const app = initializeApp(firebaseConfig); db = FS.getFirestore(app); auth = FA.getAuth(app); auth.languageCode = "ar"; return true; }
+  try { const app = initializeApp(firebaseConfig);
+    // App Check: proves requests come from this site (blocks bots that spam SMS sign-in, logs and counters)
+    if (APP_CHECK_SITE_KEY) { try { initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn("App Check", e); } }
+    db = FS.getFirestore(app); auth = FA.getAuth(app); auth.languageCode = "ar"; return true; }
   catch (e) { console.warn("Firebase unavailable", e); return false; }
 }
 const ref = (...p) => F.doc(db, ...p);
@@ -1224,7 +1228,7 @@ function renderNumbers() {
       <p><b>الضفيان ← آل بريد ← المشارفة ← المعاضيد ← آل ريس ← الزواخر ← الوهبة ← حنظلة ← بني تميم ← مضر ← عدنان.</b></p>
       <details><summary>المصادر والمراجع</summary><ul>
         <li>الجزء من <b>راشد بن بريد</b> إلى <b>عدنان</b> تؤيده سلاسل منشورة في تراجم آل مشرف، ومنها نسب الشيخ محمد بن عبد الوهاب؛ فهو من السلسلة نفسها عند راشد بن بريد.
-          <a href="https://shamela.org/gen/62e5ad2ae8804_a75cd78e9eaa28817d985b62906aec4e_gen.pdf" target="_blank" rel="noopener">مصدر للسلسلة المنشورة</a>، <a href="https://arabic-books.amuslim.org/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE/Web/7656/001.htm" target="_blank" rel="noopener">نسخة نصية بديلة</a>.</li>
+          <a href="https://shamela.ws/book/7656/17" target="_blank" rel="noopener">مصدر للسلسلة المنشورة</a>، <a href="https://arabic-books.amuslim.org/%D8%A7%D9%84%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE/Web/7656/001.htm" target="_blank" rel="noopener">نسخة نصية بديلة</a>.</li>
         <li>كتاب <i>المنتخب في ذكر نسب قبائل العرب</i> يذكر أن آل مشرف من ذرية <b>مشرف بن عمر بن معضاد بن ريس بن زاخر بن محمد بن علوي بن وهيب</b>، وأن الوهبة يجمعهم محمد بن علوي بن وهيب.
           <a href="https://khzanah.com/books/494" target="_blank" rel="noopener">نص الكتاب</a>، <a href="https://islamport.com/l/nsb/5150/69.htm" target="_blank" rel="noopener">موضع ذكر المشارفة</a>.</li></ul>
         <p class="note"><b>ملاحظة توثيقية:</b> توجد اختلافات كتابية طفيفة بين المصادر، مثل: <b>عمر/عمرو، وهيب/وهب، أبي سود/أبي الأسود، وسنيع/مشعل</b>، كما أن بعض السلاسل تسقط أحد الاسمين المتكررين «محمد بن بريد»، فلا ينبغي حسم ذلك دون وثيقة الأسرة.</p></details></div>`;
