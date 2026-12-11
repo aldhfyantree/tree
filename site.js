@@ -1259,8 +1259,9 @@ async function staffGate() {
   const u = auth.currentUser;
   if (u) {
     user = u;
-    if (isOwner()) return true;
-    try { const rs = await F.getDoc(ref("reviewers", u.phoneNumber || "-")); if (rs.exists() && rs.data().active === true) return true; } catch (e) {}
+    const open = () => { document.body.classList.remove("gated"); $("#gate").hidden = true; return true; };
+    if (isOwner()) return open();
+    try { const rs = await F.getDoc(ref("reviewers", u.phoneNumber || "-")); if (rs.exists() && rs.data().active === true) return open(); } catch (e) {}
   }
   user = null;
   document.body.classList.add("gated"); $("#gate").hidden = false; $("#intro")?.setAttribute("hidden", "");
