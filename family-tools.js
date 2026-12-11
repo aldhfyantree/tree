@@ -9,7 +9,7 @@ import {
   collection,
   writeBatch,
   serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
 const XLSX_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.mjs";
 
@@ -376,7 +376,7 @@ export function initAdminTools(opts) {
     return all.length ? all : opts.getPeople();
   }
 
-  const kindLabel = { auto: "تلقائية", manual: "يدوية", "pre-restore": "قبل الاستعادة" };
+  const kindLabel = { auto: "تلقائية", manual: "يدوية", "pre-restore": "قبل الاستعادة", "pre-delete": "قبل الحذف" };
   let backups = [];
   async function renderBackups() {
     const list = $("#backupList");

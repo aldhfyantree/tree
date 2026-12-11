@@ -13,4 +13,7 @@ export const ROOT_LABEL = "ضفي";
 export const FILE_PREFIX = "aldhfyan-tree";
 export const GUIDE_KEY = "dhafyan-guide-seen-v1";
 // The owner's phone must ALSO be set in firestore.rules (isOwner).
+// reCAPTCHA Enterprise site key registered for App Check (Firebase console > App Check).
+// Leave empty to run without App Check.
+export const APP_CHECK_SITE_KEY = "";
 export const ADMIN_PHONES = ["+966552806075"];

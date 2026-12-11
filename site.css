@@ -404,6 +404,7 @@ body.intro-open { overflow: hidden; }
 .paper::before, .paper::after { content: "❖"; position: absolute; top: 2px; color: #b8913f; font-size: .9rem; }
 .paper::before { right: 4px; } .paper::after { left: 4px; }
 .paper p { margin: 0 0 14px; text-align: start; }
+.paper .legal-disclaimer { font-family: "Amiri", "Traditional Arabic", serif; font-size: inherit; color: #20211d; text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
 @media (min-width: 600px) { .paper p { text-align: justify; } }
 .mushaf .nw { white-space: nowrap; }
 .paper-head { text-align: center; padding-top: 6px; }
@@ -441,3 +442,10 @@ body.intro-open { overflow: hidden; }
 .pbar > button.btn { width: auto; font-size: .95rem; padding: 0 18px; color: #fff; background: var(--g); border-color: var(--g); }
 @media (max-width: 520px) { .pbar > button.btn { flex: 1; } }
 .pprev { display: block; width: 100%; max-width: 1000px; height: auto; margin: 0 auto; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.12); cursor: zoom-in; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* نافذة الاختيار (حذف اسم له أبناء) */
+.cbox .col { display: grid; gap: 8px; margin-top: 14px; }
+.cbox .col .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-block: 10px; line-height: 1.5; }
+.cbox .col .btn small { font-weight: 500; font-size: .85em; opacity: .85; }
+.cbox .clist { margin: 6px 0; padding-inline-start: 20px; line-height: 1.9; }
+.cbox .note { margin: 8px 0; }
