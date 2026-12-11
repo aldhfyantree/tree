@@ -660,7 +660,7 @@ $("#drawer").onclick = (e) => {
   if (a === "close") return closeDrawer();
   closeDrawer();
   if (a === "login") openLogin();
-  else if (a === "logout") F.signOut(auth).then(() => toast("تم تسجيل الخروج"));
+  else if (a === "logout") F.signOut(auth).then(() => location.reload());
   else if (a === "account") openProfile();
   else if (a === "mine") openMine();
   else if (a === "admin") setTab("admin");
@@ -1252,15 +1252,39 @@ function route() {
   if (pid && P.has(pid)) select(pid, true);
   if (q.get("login") === "1" && auth && !user) openLogin();
 }
+/* ====================== بوابة المشرفين ====================== */
+// الموقع كامل للمشرفين فقط: لا تُحمَّل الشجرة إلا بعد التأكد أن الداخل مدير أو مشرف
+async function staffGate() {
+  try { await auth.authStateReady(); } catch (e) {}
+  const u = auth.currentUser;
+  if (u) {
+    user = u;
+    if (isOwner()) return true;
+    try { const rs = await F.getDoc(ref("reviewers", u.phoneNumber || "-")); if (rs.exists() && rs.data().active === true) return true; } catch (e) {}
+  }
+  user = null;
+  document.body.classList.add("gated"); $("#gate").hidden = false; $("#intro")?.setAttribute("hidden", "");
+  if (u) {
+    $("#gateMsg").textContent = "هذا الرقم ليس من المشرفين. إذا كنت مشرفاً فادخل برقمك المسجل.";
+    $("#gateIn").hidden = true; $("#gateOut").hidden = false;
+  }
+  $("#gateIn").onclick = () => openLogin();
+  $("#gateOut").onclick = async () => { try { await F.signOut(auth); } catch (e) {} location.reload(); };
+  let first = true;
+  F.onAuthStateChanged(auth, (x) => { if (first) { first = false; return; } if (x) location.reload(); });
+  return false;
+}
 (async function start() {
-  setPeople(window.SEED_PEOPLE || []);
+  const ok = await initFirebase();
+  if (!ok) { document.body.classList.add("gated"); $("#gate").hidden = false; $("#gateMsg").textContent = "الخدمة غير متاحة الآن، حاول لاحقاً."; $("#gateIn").hidden = true; return; }
+  if (!(await staffGate())) return;
+  setPeople([{ id: "P001", name: ROOT_LABEL, parent: "", note: "" }]);
   const me = store.get("dhf-me"); if (me && P.has(me)) ME = me;
   setView(view);
   // لما يتغير حجم الشاشة (مثل شريط العنوان في الجوال) قبل ما يحرّك الزائر الشجرة، نعيد ضبطها
   addEventListener("resize", () => { if (C) chartGens(d3.zoomTransform(C.svg.node()));
     if (view === "tree" && T && !T.moved && !sel) T.svg.call(T.zoom.transform, treeHome()); });
   setTimeout(() => { if (view === "tree" && T && !T.moved && !sel) T.svg.call(T.zoom.transform, treeHome()); }, 600);
-  const ok = await initFirebase();
   if (ok) { setupAdminTools(); pageVisit(tab); await loadPeople(); F.onAuthStateChanged(auth, (u) => onUser(u)); }
   route();
   if (store.get("dhf-welcome") !== "2" && !new URLSearchParams(location.search).get("p") && !$("#sheetBg").classList.contains("open")) openIntro();
