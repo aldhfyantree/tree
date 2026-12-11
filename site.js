@@ -4,7 +4,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebas
 import * as FS from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import * as FA from "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
 import { firebaseConfig, SITE_TITLE, ROOT_LABEL, FILE_PREFIX, ADMIN_PHONES } from "./site-config.js";
-import { cleanText, cleanUpdate, cleanPerson, newPersonId, sameNameSiblings, loadTreeSnapshot, loadAllPersons, saveTreeSnapshot, ensureDailyBackup, initAdminTools } from "./family-tools.js";
+import { cleanText, cleanUpdate, cleanPerson, newPersonId, sameNameSiblings, loadTreeSnapshot, loadAllPersons, saveTreeSnapshot, ensureDailyBackup, manualBackup, initAdminTools } from "./family-tools.js";
 
 /* ====================== أدوات عامة ====================== */
 const $ = (s, r = document) => r.querySelector(s);
@@ -873,23 +873,99 @@ function confirmBox(title, html, okText = "تأكيد", danger = false) {
     document.body.appendChild(w); $("[data-c=ok]", w).focus();
   });
 }
-// حذف اسم (للمدراء فقط) — بعد التأكيد، مع نسخة احتياطية يومية قبل الحذف
+// نافذة اختيار: عدة أزرار، تُرجع قيمة الزر المختار (أو null عند الإلغاء)
+const namesTxt = (n) => (n === 1 ? "اسم واحد" : n === 2 ? "اسمان" : n <= 10 ? `${AR(n)} أسماء` : `${AR(n)} اسماً`);
+function choiceBox(title, html, choices) {
+  return new Promise((res) => {
+    const w = document.createElement("div"); w.className = "cbox-bg";
+    w.innerHTML = `<div class="cbox" role="alertdialog" aria-modal="true"><h3>${title}</h3><div class="cbody">${html}</div>
+      <div class="col">${choices.map((c, i) => `<button class="btn${c.cls ? " " + c.cls : ""}" data-i="${i}">${c.html}</button>`).join("")}</div></div>`;
+    const done = (v) => { w.remove(); res(v); };
+    w.onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) done(choices[+b.dataset.i].v ?? null); else if (e.target === w) done(null); };
+    document.body.appendChild(w); $("[data-i]", w).focus();
+  });
+}
+// ذرية الشخص من قائمة (الأبعد أولاً، حتى لو توقف الحذف في المنتصف لا يبقى ابن بلا أب)
+function descendantsOf(list, id) {
+  const kids = new Map(); list.forEach((x) => { if (!kids.has(x.parent)) kids.set(x.parent, []); kids.get(x.parent).push(x); });
+  const out = []; (function walk(pid) { (kids.get(pid) || []).forEach((c) => { walk(c.id); out.push(c); }); })(id);
+  return out;
+}
+async function commitInChunks(ops) {   // ops: [["update", id, data] | ["delete", id]] — بالترتيب
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = F.writeBatch(db);
+    ops.slice(i, i + 400).forEach(([op, id, data]) => (op === "delete" ? b.delete(ref("persons", id)) : b.update(ref("persons", id), data)));
+    await b.commit();
+  }
+}
+// حذف اسم (للمدراء فقط). إذا كان له أبناء: إما حذفه وحده ونقل أبنائه إلى أبيه، أو حذفه مع ذريته كاملة.
+// قبل أي حذف تُحفظ نسخة احتياطية كاملة، وإن تعذّر حفظها لا يُحذف شيء.
 async function deletePerson(p) {
-  if (!can("edit")) return;
-  if (p.kids.length) return confirmBox("لا يمكن الحذف", `<p>لـ <b>${esc(dn(p))}</b> ${esc(sonsTxt(p.kids.length))} في الشجرة. احذف الأبناء أولاً أو انقلهم، ثم احذف الاسم.</p>`, "حسناً");
-  const ok = await confirmBox("تأكيد الحذف", `<p>سيُحذف من الشجرة:</p><p class="cfocus">${esc(lineage(p))}</p><p class="muted">تُحفظ نسخة احتياطية قبل الحذف، ويُسجَّل الحذف باسمك.</p>`, "نعم، احذف", true);
-  if (!ok) return;
+  if (!can("edit") || p === ROOT) return;
+  const father = P.get(p.parent);
+  if (!father) return toast("تعذر تحديد الأب");
+  const name = dn(p), sons = p.kids, total = p.desc;
+  let mode = "one";
+  if (sons.length) {
+    mode = await choiceBox("حذف اسم له أبناء", `<p class="cfocus">${esc(lineage(p))}</p>
+      <p>له ${esc(sonsTxt(sons.length))}${total > sons.length ? `، ومجموع ذريته ${namesTxt(total)}` : ""}. ماذا تريد أن تحذف؟</p>`, [
+      { v: "move", html: `حذف «${esc(name)}» فقط<small>وينتقل أبناؤه إلى أبيه ${esc(dn(father))}</small>` },
+      { v: "all", cls: "red", html: `حذف «${esc(name)}» مع جميع ذريته<small>تُحذف ${namesTxt(total + 1)}</small>` },
+      { v: null, cls: "ghost", html: "إلغاء" },
+    ]);
+    if (!mode) return;
+  }
+  let html, okText;
+  if (mode === "move") {
+    const twins = sons.filter((s) => father.kids.some((b) => b !== p && norm(dn(b)) === norm(dn(s))));
+    html = `<p>سيُحذف <b>«${esc(name)}»</b> فقط، ويصبح ${sons.length === 1 ? "ابنه" : "أبناؤه"} ${sons.length === 1 ? "ابناً" : "أبناءً"} لـ ${esc(dn(father))}:</p>
+      <ul class="clist">${sons.slice(0, 6).map((s) => `<li>${esc(dn(s))} بن ${esc(lineage(father))}</li>`).join("")}${sons.length > 6 ? `<li class="muted">و${AR(sons.length - 6)} غيرهم</li>` : ""}</ul>
+      ${total > sons.length ? `<p class="muted">ذرية الأبناء تنتقل معهم كما هي.</p>` : ""}
+      ${twins.length ? `<p class="note">تنبيه: لـ ${esc(dn(father))} ابن آخر بنفس اسم ${twins.map((t) => `«${esc(dn(t))}»`).join(" و")}. بعد النقل سيظهر الاسمان أخوين، فراجعهما إن كانا نفس الشخص.</p>` : ""}
+      <p class="muted">تُحفظ نسخة احتياطية قبل الحذف، ويُسجَّل باسمك.</p>`;
+    okText = "نعم، احذفه وانقل الأبناء";
+  } else if (mode === "all") {
+    html = `<p>سيُحذف نهائياً من الشجرة:</p><p class="cfocus">${esc(lineage(p))}</p>
+      <p><b>مع جميع ذريته: ${namesTxt(total)}</b>، منهم ${esc(sonsTxt(sons.length))}: ${sons.slice(0, 5).map((s) => esc(dn(s))).join("، ")}${sons.length > 5 ? "…" : ""}</p>
+      <p class="muted">تُحفظ نسخة احتياطية قبل الحذف، ويمكن استعادتها من الإدارة ← النسخ الاحتياطية.</p>`;
+    okText = `نعم، احذف ${namesTxt(total + 1)}`;
+  } else {
+    html = `<p>سيُحذف من الشجرة:</p><p class="cfocus">${esc(lineage(p))}</p><p class="muted">تُحفظ نسخة احتياطية قبل الحذف، ويُسجَّل الحذف باسمك.</p>`;
+    okText = "نعم، احذف";
+  }
+  if (!(await confirmBox(mode === "all" ? "تأكيد حذف الذرية" : "تأكيد الحذف", html, okText, true))) return;
   try {
+    // نعمل على أحدث نسخة من قاعدة البيانات، لا على ما في الشاشة
     const all = await loadAllPersons(db), base = all.length ? all.filter((x) => x && x.id && x.name) : plain();
-    if (base.some((x) => x.parent === p.id)) throw new Error("لهذا الاسم أبناء");
-    await ensureDailyBackup(db, base, user.uid);
-    await F.deleteDoc(ref("persons", p.id));
-    const parent = p.parent, name = lineage(p);
-    try { await saveTreeSnapshot(db, base.filter((x) => x.id !== p.id), user.uid); } catch (e) { console.warn(e); }
-    logEvent("delete", { personId: p.id, personName: name });
-    if (ME === p.id) setMe(null, true);
-    clearSel(); await loadPeople(true); toast("تم الحذف");
-    if (P.has(parent)) select(parent, true);
+    const me = base.find((x) => x.id === p.id);
+    if (!me) throw new Error("الاسم غير موجود، ربما حُذف للتو");
+    const kidsNow = base.filter((x) => x.parent === p.id);
+    if (mode === "one" && kidsNow.length) throw new Error("أُضيف له أبناء للتو، أعد المحاولة");
+    if (mode === "move" && !base.some((x) => x.id === me.parent)) throw new Error("الأب غير موجود");
+    try { await manualBackup(db, base, user.uid, "pre-delete"); }
+    catch (e) { console.warn(e); throw new Error("تعذر حفظ النسخة الاحتياطية، ولم يُحذف شيء"); }
+    let next, removed, detail = "";
+    if (mode === "move") {
+      await commitInChunks([...kidsNow.map((k) => ["update", k.id, { parent: me.parent }]), ["delete", me.id]]);
+      next = base.filter((x) => x.id !== me.id).map((x) => (x.parent === me.id ? { ...x, parent: me.parent } : x));
+      removed = new Set([me.id]);
+      detail = `حذف الاسم فقط، ونُقل ${sonsTxt(kidsNow.length)} إلى ${lineage(father)}`;
+    } else if (mode === "all") {
+      const desc = descendantsOf(base, me.id);
+      await commitInChunks([...desc.map((x) => ["delete", x.id]), ["delete", me.id]]);
+      removed = new Set([me.id, ...desc.map((x) => x.id)]);
+      next = base.filter((x) => !removed.has(x.id));
+      detail = `حذف مع جميع الذرية: ${namesTxt(removed.size)}`;
+    } else {
+      await F.deleteDoc(ref("persons", me.id));
+      removed = new Set([me.id]); next = base.filter((x) => x.id !== me.id);
+    }
+    try { await saveTreeSnapshot(db, next, user.uid); } catch (e) { console.warn(e); toast("تم الحذف، لكن تعذر تحديث النسخة السريعة"); }
+    logEvent("delete", { personId: p.id, personName: lineage(p), detail });
+    if (ME && removed.has(ME)) setMe(null, true);
+    clearSel(); await loadPeople(true);
+    toast(mode === "move" ? "تم الحذف ونقل الأبناء" : mode === "all" ? `تم حذف ${namesTxt(removed.size)}` : "تم الحذف");
+    if (P.has(father.id)) select(father.id, true);
   } catch (err) { console.warn(err); toast("تعذر الحذف: " + (err?.message || "حاول مرة ثانية")); }
 }
 const FIELDS = { name: "الاسم", birthDate: "الميلاد", deathDate: "الوفاة", position: "العمل", city: "المدينة", note: "ملاحظة" };

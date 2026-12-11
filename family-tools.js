@@ -376,7 +376,7 @@ export function initAdminTools(opts) {
     return all.length ? all : opts.getPeople();
   }
 
-  const kindLabel = { auto: "تلقائية", manual: "يدوية", "pre-restore": "قبل الاستعادة" };
+  const kindLabel = { auto: "تلقائية", manual: "يدوية", "pre-restore": "قبل الاستعادة", "pre-delete": "قبل الحذف" };
   let backups = [];
   async function renderBackups() {
     const list = $("#backupList");
